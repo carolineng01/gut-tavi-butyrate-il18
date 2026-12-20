@@ -62,18 +62,22 @@ BASE = "/path/to/GUT TAVI-CAS merged"   # <-- update this
 | Data type | Location |
 |---|---|
 | SCFA, TMAO, and tryptophan metabolomics (raw, pre/post) | MetaboLights **MTBLS16976** |
-| Cytokine panel (MSD 8-plex: IL-18, IL-1β, TNF-α, IFN-γ, IL-17A, IL-17B, IL-5) | Available from the corresponding author on reasonable request |
+| Cytokine panel (MSD 8-plex: IL-18, IL-1β, TNF-α, IFN-γ, IL-17A, IL-17B, IL-5) | **This repository** — `cytokines_MSD_8plex.csv` |
 | Clinical data, adjudicated adverse events, echocardiography | Available from the corresponding author on reasonable request |
 
-**This repository contains code only. No patient data are included.**
+**No patient names or dates of birth are included in any file in this repository.**
 
-The metabolomics files from MetaboLights can be used directly with this script
-after placing them under `BASE` and updating `BASE` to match the directory
-structure described in the script header.
+`cytokines_MSD_8plex.csv` contains PRE and POST serum cytokine concentrations
+(pg/mL) for all 40 patients. The `sample_id` column uses the format
+`"6738006 PRE"` — identical to the sample identifiers in the MetaboLights
+SCFA assay file — so the two datasets can be joined directly on that field.
 
-Sections that require clinical or cytokine data (Sections 3b, 4–7, 6g–6j) will
-print an informative skip message if the corresponding files are not found;
-the SCFA sections (3, 5c/A6, 8b) run on MetaboLights data alone.
+The metabolomics files from MetaboLights can be used with this script after
+placing them under `BASE` and updating `BASE` to match the directory structure
+described in the script header.
+
+Sections requiring clinical data (Sections 6g–6j, 8c) will print an
+informative skip message if the corresponding files are not found.
 
 ## Running
 

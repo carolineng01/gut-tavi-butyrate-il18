@@ -15,10 +15,13 @@ env/
 # Data files — never commit patient data
 *.xlsx
 *.xls
-*.csv
 *.tsv
 *.h5
 *.hdf5
+
+# Block all CSVs except the anonymized cytokine file deposited here
+*.csv
+!cytokines_MSD_8plex.csv
 
 # Results output (reproducible from script; not versioned)
 results/
