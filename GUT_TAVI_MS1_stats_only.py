@@ -37,7 +37,8 @@ from scipy import stats as _scipy_stats
 # Set BASE to the root directory containing the GUT TAVI data files
 BASE = "/path/to/GUT TAVI-CAS merged"  # <-- update this path
 
-OUTDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+OUTDIR   = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(OUTDIR, exist_ok=True)
 
 SEED        = 42
@@ -48,6 +49,29 @@ N_BOOT_STD  = 5000
 
 # Clinical data file used in sensitivity analyses (Sections 6g, 6h, 8c)
 clin_path = os.path.join(BASE, "GutTAVI_DATA_2026-04-02_updated.xlsx")
+
+# Cytokine file: prefer the xlsx in BASE; fall back to the anonymised CSV
+# deposited alongside this script (cytokines_MSD_8plex.csv)
+_inflam_xlsx = os.path.join(BASE, "inflammatorymarkers.xlsx")
+_inflam_csv  = os.path.join(REPO_DIR, "cytokines_MSD_8plex.csv")
+INFLAM_FILE  = _inflam_xlsx if os.path.exists(_inflam_xlsx) else _inflam_csv
+
+
+def _load_inflam():
+    """Load cytokine data from xlsx or CSV, returning a long-format DataFrame
+    with columns [studyid, time, Assay, Calc. Conc. Mean]."""
+    if INFLAM_FILE.endswith(".csv"):
+        df = pd.read_csv(INFLAM_FILE)
+        # CSV uses sample_id ('6738001 PRE'); reconstruct studyid and time
+        df[['studyid_str', 'time']] = df['sample_id'].str.rsplit(' ', n=1, expand=True)
+        df['studyid'] = df['studyid_str'].astype(float)
+        df = df.rename(columns={'cytokine': 'Assay',
+                                 'concentration_pgmL': 'Calc. Conc. Mean',
+                                 'timepoint': 'time'})
+        return df[['studyid', 'time', 'Assay', 'Calc. Conc. Mean']]
+    else:
+        df = pd.read_excel(INFLAM_FILE)
+        return df[['studyid', 'time', 'Assay', 'Calc. Conc. Mean']].dropna(subset=['studyid'])
 
 
 # ==============================================================================
@@ -418,12 +442,11 @@ print(f"  PCA: PC1={explained_scfa[0]:.1f}%  PC2={explained_scfa[1]:.1f}%")
 
 print("\n[Sec3b] Cytokine PRE vs POST TAVI ...")
 
-INFLAM_FILE_3B  = os.path.join(BASE, "inflammatorymarkers.xlsx")
 CYT_COLS_3B_ALL = ['IFN-?', 'IL-17A', 'IL-17B', 'IL-18', 'IL-1?', 'IL-5', 'TNF-?']
 pre_cyt_pivot_6i = None   # stashed for Sec6i; set here if file found
 
-if os.path.exists(INFLAM_FILE_3B):
-    raw_cyt_3b = pd.read_excel(INFLAM_FILE_3B)
+if os.path.exists(INFLAM_FILE):
+    raw_cyt_3b = _load_inflam()
     raw_cyt_3b = raw_cyt_3b.dropna(subset=['studyid', 'time'])
     piv_cyt_3b = raw_cyt_3b.pivot_table(index=['studyid', 'time'], columns='Assay',
                                          values='Calc. Conc. Mean',
@@ -469,7 +492,7 @@ if os.path.exists(INFLAM_FILE_3B):
               f"IL-1b p=0.018 q=0.123")
         pre_cyt_pivot_6i = pre_cyt_3b   # stash for Sec6i
 else:
-    print(f"  {INFLAM_FILE_3B} not found; Sec3b skipped.")
+    print(f"  Cytokine file not found ({INFLAM_FILE}); Sec3b skipped.")
 
 
 # ==============================================================================
@@ -1398,8 +1421,8 @@ if pre_cyt_pivot_6i is not None:
         dm_6i = dm_6i.join(_pre_il18, how='left')
     else:
         dm_6i['pre_IL18'] = np.nan
-elif os.path.exists(INFLAM_FILE_3B):
-    _raw6i = pd.read_excel(INFLAM_FILE_3B).dropna(subset=['studyid', 'time'])
+elif os.path.exists(INFLAM_FILE):
+    _raw6i = _load_inflam().dropna(subset=['studyid', 'time'])
     _piv6i = _raw6i.pivot_table(index=['studyid', 'time'], columns='Assay',
                                  values='Calc. Conc. Mean', aggfunc='mean').reset_index()
     _c6i = next((c for c in _piv6i.columns if 'IL-18' in str(c)), None)
@@ -1799,9 +1822,8 @@ else:
 
 print("[Sec8d] Inflammatory marker PCA ...")
 
-INFLAM_FILE = os.path.join(BASE, "inflammatorymarkers.xlsx")
 if os.path.exists(INFLAM_FILE):
-    raw_inf = pd.read_excel(INFLAM_FILE)
+    raw_inf = _load_inflam()
     raw_inf = raw_inf.dropna(subset=['studyid', 'time'])
     piv_inf = raw_inf.pivot_table(index=['studyid', 'time'], columns='Assay',
                                    values='Calc. Conc. Mean', aggfunc='mean').reset_index()
